@@ -1,0 +1,39 @@
+.env
+.env.*
+!.env.example
+volumes/
+node_modules/
+__pycache__/
+*.pyc
+dist/
+.DS_Store
+
+# Backend (Django)
+backend/media/
+backend/staticfiles/
+backend/db.sqlite3
+*.egg-info/
+
+# Frontend (Next.js)
+frontend/.next/
+frontend/out/
+frontend/playwright-report/
+frontend/test-results/
+*.tsbuildinfo
+
+# Test artefacts (any location)
+playwright-report/
+test-results/
+blob-report/
+.coverage
+htmlcov/
+
+# Local tooling and personal files
+.claude/
+.idea/
+.vscode/
+*.docx
+*.xlsx
+*.pptx
+!backend/apps/**/fixtures/**
+!**/testdata/**
