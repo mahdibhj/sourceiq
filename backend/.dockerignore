@@ -1,0 +1,14 @@
+# Keeps user data and local leftovers out of the image (docs/SECURITY_REVIEW.md):
+# `COPY . .` would otherwise bake every uploaded document under media/ into a
+# layer anyone pulling the image can read.
+media/
+backend/media/
+**/__pycache__/
+**/*.pyc
+_probe*.py
+.env
+.env.*
+*.sqlite3
+.pytest_cache/
+.coverage
+htmlcov/
