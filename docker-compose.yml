@@ -1,0 +1,247 @@
+# Compose project name: fixes container labels (and the Traefik constraint
+# below) independently of the folder this repository is cloned into.
+name: sourceiq
+
+services:
+  # No `env_file` on this service, nor on redis or frontend: only the two
+  # Django processes (backend, celery) have any use for FERNET_KEY and
+  # API_SECRET_KEY, and handing the whole file to every container spread both
+  # secrets across four processes for nothing (docs/SECURITY_REVIEW.md
+  # C-03). Compose still interpolates `${VAR}` below from the
+  # same .env, so each service names exactly what it needs.
+  postgres:
+    image: postgres:16-alpine
+    container_name: sourceiq_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      # No fallback: a default password in a compose file is a default
+      # password in production the day someone forgets the .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-sourceiq}
+    volumes:
+      - ./volumes/postgres_data:/var/lib/postgresql/data
+#    ports:
+#      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: sourceiq_redis
+    # Redis holds the Celery broker (task payloads), the channel layer and the
+    # throttle counters, and it used to accept any connection on the compose
+    # network without a password (docs/SECURITY_REVIEW.md C-11). `--requirepass` is set from
+    # the environment rather than baked into a config file so it rotates with
+    # .env like every other credential.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: sourceiq_backend
+    env_file:
+      - .env
+#    ports:
+#      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      PROJECT_NAME: ${PROJECT_NAME:-sourceiq}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:?CELERY_BROKER_URL is required}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:?CELERY_RESULT_BACKEND is required}
+      CHANNELS_REDIS_URL: ${CHANNELS_REDIS_URL:?CHANNELS_REDIS_URL is required}
+      CACHE_URL: ${CACHE_URL:?CACHE_URL is required}
+    volumes:
+      - ./volumes/media:/app/media
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Traefik (proxy service) routes only /ws/* here — the browser's real-time
+    # WebSocket, which must be same-origin with the page so the httpOnly
+    # access_token cookie rides the handshake (Phase 2 Step 6). Every other
+    # request still goes to the frontend; the backend stays otherwise
+    # unexposed, reached by the Next BFF over the internal network as before.
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sourceiq-backend-ws.rule=PathPrefix(`/ws`)"
+      - "traefik.http.routers.sourceiq-backend-ws.entrypoints=web"
+      - "traefik.http.routers.sourceiq-backend-ws.priority=100"
+      - "traefik.http.services.sourceiq-backend-ws.loadbalancer.server.port=8000"
+    # --keep-alive must outlive the idle keep-alive of the BFF's HTTP client
+    # (Node/undici reuses a connection for up to 4 s): with gunicorn's 2 s
+    # default, the backend closes a socket the BFF is about to reuse and the
+    # request fails with "other side closed" under load.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+      gunicorn config.asgi:application
+      -k uvicorn.workers.UvicornWorker
+      --workers ${WEB_CONCURRENCY:-2}
+      --bind 0.0.0.0:8000
+      --timeout ${GUNICORN_TIMEOUT:-120}
+      --graceful-timeout ${GUNICORN_GRACEFUL_TIMEOUT:-120}
+      --keep-alive ${GUNICORN_KEEP_ALIVE:-75}"
+
+  celery:
+    build: ./backend
+    container_name: sourceiq_celery
+    env_file:
+      - .env
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      PROJECT_NAME: ${PROJECT_NAME:-sourceiq}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:?CELERY_BROKER_URL is required}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:?CELERY_RESULT_BACKEND is required}
+      CHANNELS_REDIS_URL: ${CHANNELS_REDIS_URL:?CHANNELS_REDIS_URL is required}
+      CACHE_URL: ${CACHE_URL:?CACHE_URL is required}
+    volumes:
+      - ./volumes/media:/app/media
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A config worker -l info
+
+  # Daily encrypted backup of the database and the media volume
+  # (docs/SECURITY_REVIEW.md C-08 — OPERATIONS.md §2).
+  # postgres:16-alpine, and not a smaller image, because pg_dump must be the
+  # same major version as the server it dumps.
+  backup:
+    build: ./ops
+    container_name: sourceiq_backup
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-sourceiq}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE is required — backups are always encrypted}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_ON_START: ${BACKUP_ON_START:-false}
+    volumes:
+      - ./ops:/ops:ro
+      # Read-only: this service copies media, it has no business changing it.
+      - ./volumes/media:/media:ro
+      - ./volumes/backups:/backups
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/ops/backup-scheduler.sh"]
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: sourceiq_frontend
+    # The Next server reads exactly these two variables (BFF pattern — it
+    # holds no secret of its own). See the note on the postgres service.
+    environment:
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:8000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    # Still exposed directly on 3000 (kept as a fallback / for existing
+    # workflows), but the real-time WebSocket only works through Traefik
+    # (localhost:8180 by default), where the page and /ws/* share one origin.
+    ports:
+      # Loopback only: this port bypasses Traefik (and so TLS and the
+      # forwarded client address). Set FRONTEND_BIND=0.0.0.0 to open it to
+      # the network deliberately.
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3100}:3000"
+    restart: unless-stopped
+    depends_on:
+      - backend
+    # Catch-all: everything that isn't /ws/* (see the backend's higher-priority
+    # router) goes to the Next app.
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sourceiq-frontend.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.sourceiq-frontend.entrypoints=web"
+      - "traefik.http.routers.sourceiq-frontend.priority=1"
+      - "traefik.http.services.sourceiq-frontend.loadbalancer.server.port=3000"
+
+  # Single-origin reverse proxy (Phase 2 Step 6, §8.1) — the app's one browser
+  # entrypoint. Serves the Next frontend and proxies /ws/* to the ASGI backend
+  # so the real-time WebSocket is same-origin with the page and the httpOnly
+  # access_token cookie authenticates the handshake automatically. Discovery is
+  # label-based over the Docker socket; no app config lives here.
+  proxy:
+    image: traefik:v3.6
+    container_name: sourceiq_proxy
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      # Only this stack's containers. The Docker socket shows Traefik every
+      # container on the machine, including other compose projects — and two
+      # projects using the obvious router names ("frontend", "backend-ws")
+      # make Traefik drop *both* definitions as ambiguous, which looks exactly
+      # like a broken deployment. The constraint, plus the sourceiq- prefix on
+      # every router below, makes that impossible rather than unlikely. The
+      # project name follows `docker compose -p`, so a second copy of the
+      # stack on the same machine routes to its own containers.
+      - "--providers.docker.constraints=Label(`com.docker.compose.project`,`${COMPOSE_PROJECT_NAME:-sourceiq}`)"
+      - "--entrypoints.web.address=:80"
+    ports:
+      # Loopback by default: the plain-HTTP stack runs the development profile
+      # (DEBUG on). PROXY_BIND=0.0.0.0 publishes it to the network; a real
+      # deployment uses docker-compose.tls.yml, which publishes 80/443.
+      - "${PROXY_BIND:-127.0.0.1}:${PROXY_PORT:-8180}:80"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+
+  # Demo source database (docs/DEMO.md): SQL Server 2022 Developer edition with
+  # Microsoft's AdventureWorks sample, restored on first start. Only started
+  # with `docker compose --profile demo up -d --build`; a plain `up` never
+  # builds or runs it. The `:-` fallbacks below are deliberate — compose
+  # interpolates the whole file even for inactive profiles, so a `:?` here
+  # would break the normal stack for everyone without a demo. The entrypoint
+  # refuses to start on an empty value instead, with the reason.
+  adventureworks:
+    profiles: ["demo"]
+    build: ./demo/adventureworks
+    container_name: sourceiq_adventureworks
+    environment:
+      # Setting DEMO_MSSQL_ACCEPT_EULA=Y means accepting Microsoft's SQL Server
+      # licence terms — the operator's decision, never a default.
+      ACCEPT_EULA: ${DEMO_MSSQL_ACCEPT_EULA:-}
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${DEMO_MSSQL_SA_PASSWORD:-}
+      DEMO_MSSQL_READER_PASSWORD: ${DEMO_MSSQL_READER_PASSWORD:-}
+      MSSQL_MEMORY_LIMIT_MB: ${DEMO_MSSQL_MEMORY_LIMIT_MB:-2048}
+    volumes:
+      - adventureworks_data:/var/opt/mssql
+    # No published port: the backend and the Celery worker reach it as
+    # `adventureworks:1433` on the compose network. Uncomment to query it from
+    # the host (1433 is often taken by a local SQL Server).
+#    ports:
+#      - "${DEMO_MSSQL_PORT:-14330}:1433"
+    # Healthy only once the restore is done and the read-only login SourceIQ
+    # uses can actually open the database.
+    healthcheck:
+      test: [ "CMD-SHELL", "SQLCMDPASSWORD=\"$$DEMO_MSSQL_READER_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sourceiq_reader -d AdventureWorks2022 -b -l 5 -Q \"SET NOCOUNT ON; SELECT 1\" >/dev/null" ]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 5m
+    restart: unless-stopped
+
+volumes:
+  adventureworks_data:
