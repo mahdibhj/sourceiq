@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #1f2933;
+  --primary: #29b5e8;
+  --primary-foreground: #ffffff;
+  --secondary: #11567f;
+  --border: #e5e9f0;
+  --muted: #f5f7fa;
+  --muted-foreground: #6b7280;
+  --success: #1fa060;
+  --warning: #e8a72b;
+  --error: #d64545;
+
+  /* SQL Studio syntax highlighting — a distinct palette from the UI accent
+   * (--primary) so code doesn't read as interactive chrome. Function names
+   * stay in the app's own blue family; everything else is new. */
+  --sql-keyword: #8250df;
+  --sql-string: #0a7f5c;
+  --sql-number: #b35900;
+  --sql-comment: #6b7280;
+  --sql-function: #0550ae;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-brand: var(--font-space-grotesk);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #14151a;
+    --foreground: #f5f7fa;
+    --border: #2a2d35;
+    --muted: #1c1e24;
+    --muted-foreground: #9ca3af;
+    --sql-keyword: #c297ff;
+    --sql-string: #4ac694;
+    --sql-number: #e0a458;
+    --sql-comment: #9ca3af;
+    --sql-function: #6cb6ff;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Pointer cursor on everything clickable.
+ *
+ * Tailwind v4's preflight sets `cursor: default` on every `<button>` — a
+ * deliberate change from v3, and the reason tabs, stat tiles, tree items,
+ * toolbar actions and table headers across the app all showed a plain arrow
+ * despite being buttons. One rule here instead of a `cursor-pointer` utility
+ * on hundreds of call sites: this is a global convention, not a per-component
+ * decision, and a component that wants a different cursor still wins on
+ * specificity (a `.cursor-grab`/`.cursor-col-resize` utility class outranks
+ * these element selectors — see the drag grips in `sortable-row.tsx` and the
+ * drawer's resize handle).
+ *
+ * Disabled controls are excluded: they keep the default arrow, since a hand
+ * over something that won't respond is a lie. Modal/drawer backdrops are
+ * plain `<div>`s and are untouched on purpose — clicking one dismisses, but
+ * it isn't a control.
+ *
+ * `@layer base` is load-bearing, not decoration. Unlayered CSS beats *every*
+ * layered rule regardless of specificity, so writing this at the top level
+ * would silently override the `cursor-not-allowed` / `cursor-grab` utilities
+ * some buttons carry (Agents Studio's canvas, the KPI drawer). Inside `base`
+ * it sits in the same layer as the preflight rule it's correcting — where it
+ * wins on specificity — while Tailwind's `utilities` layer still wins over
+ * it, so a per-component override keeps working. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Thin, rounded scrollbar — recolors with the app's own light/dark palette
+ * instead of the browser's default scrollbar chrome. Works for both
+ * vertical and horizontal scroll containers (width for one axis, height for
+ * the other). Used on every scrollable surface of the SQL Dev module
+ * (chat prompt, worksheet editor, result grid, chat history, relevant
+ * tables, etc) and on the shared `Drawer` body — i.e. every drawer in the app, edit-datasource
+ * included. Apply it to any new scroll container; the browser default is the
+ * odd one out, not the norm. */
+.modern-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.modern-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.modern-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.modern-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 9999px;
+}
+
+.modern-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
+}
+
+/* CodeMirror's autocomplete tooltip lives outside the editor's own DOM
+ * (rendered into a portal), so sqlStudioTheme's `settings`/`styles` don't
+ * reach it — it otherwise inherits `color` from body but keeps CodeMirror's
+ * default unthemed background, which is white-on-white in dark mode. */
+.cm-tooltip-autocomplete {
+  background: var(--background) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.cm-tooltip-autocomplete > ul {
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.cm-tooltip-autocomplete > ul > li {
+  color: var(--foreground) !important;
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+}
+
+.cm-tooltip-autocomplete .cm-completionDetail {
+  color: var(--muted-foreground) !important;
+  font-style: italic;
+}
+
+.cm-tooltip-autocomplete .cm-completionMatchedText {
+  color: var(--sql-function);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Agents Workspace chat — entrance/progress motion. Scoped to this feature
+ * (not a generic animation utility) since it's tuned to the chat bubble's
+ * own size and timing; reused by both the message list and the composer's
+ * attachment chips, which want the same "settling into place" feel. */
+@keyframes chat-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.chat-message-in {
+  animation: chat-message-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Indeterminate progress rail under the "thinking" label — there's no total
+ * step count to show real percentage against, so this reads as "working",
+ * not "X% done". */
+@keyframes chat-shimmer {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(160%);
+  }
+}
+
+.chat-shimmer-bar {
+  animation: chat-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Soft pulsing halo behind the assistant avatar while a reply is in
+ * progress — the avatar itself stays legible, only the glow behind it
+ * breathes. */
+@keyframes chat-avatar-glow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.18);
+  }
+}
+
+.chat-avatar-glow {
+  animation: chat-avatar-glow 2s ease-in-out infinite;
+}
