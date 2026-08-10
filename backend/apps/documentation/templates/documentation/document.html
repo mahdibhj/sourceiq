@@ -1,0 +1,440 @@
+{% autoescape on %}<!DOCTYPE html>
+<html lang="{{ document.language|default:'fr' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ document.title }}</title>
+<style>
+  :root {
+    --primary: {{ theme.primary_color|default:'#1f2937' }};
+    --accent: {{ theme.accent_color|default:'#2563eb' }};
+    --text: {{ theme.text_color|default:'#111827' }};
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --soft: #f9fafb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f3f4f6;
+    color: var(--text);
+    font-family: {{ theme.font_family_body|default:'Helvetica, Arial, sans-serif' }};
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .sheet {
+    max-width: 820px;
+    margin: 24px auto;
+    background: #fff;
+    padding: 48px 56px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.06);
+  }
+  h1, h2, h3 { font-family: {{ theme.font_family_headings|default:'Helvetica, Arial, sans-serif' }}; color: var(--primary); }
+  .block { margin: 0 0 30px; }
+  .block > h2 { font-size: 18px; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
+  a { color: var(--accent); text-decoration: none; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 11px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--soft); color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 9.5px; letter-spacing: .03em; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); font-style: italic; }
+  /* SQL blocks. Monospace and wrapped, deliberately not syntax-highlighted:
+     colouring would need a highlighter dependency, and a long query must break
+     across PDF pages rather than run off the side of the sheet. */
+  /* Diagrams are inline SVG (documentation/diagrams.py) — WeasyPrint renders
+     them natively, so the PDF gets the same picture as the preview. */
+  .diagram { margin: 10px 0 6px; page-break-inside: avoid; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; line-height: 1.45;
+          background: var(--surface, #f6f7f9); border: 1px solid var(--border); border-radius: 6px;
+          padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+  .tile { flex: 1 1 120px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .tile .n { font-size: 20px; font-weight: 700; color: var(--primary); }
+  .tile .l { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .pill { display: inline-block; background: var(--soft); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; font-size: 10px; }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card h3 { margin: 0 0 6px; font-size: 14px; }
+  .dl { display: grid; grid-template-columns: 160px 1fr; gap: 4px 12px; margin: 6px 0; }
+  .dl dt { color: var(--muted); }
+  .dl dd { margin: 0; }
+  .page-break { break-after: page; height: 0; }
+  .cover { padding: 60px 0 40px; border-bottom: 3px solid var(--accent); margin-bottom: 30px; }
+  .cover.gradient { background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; padding: 60px 40px; border-radius: 12px; border: none; }
+  .cover.gradient h1, .cover.gradient .sub, .cover.gradient .meta { color: #fff; }
+  .cover h1 { font-size: 34px; margin: 0 0 8px; }
+  .cover .sub { font-size: 16px; color: var(--muted); margin-bottom: 20px; }
+  .cover .meta { font-size: 12px; color: var(--muted); }
+  .notes { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 12px; font-size: 11px; margin: 8px 0; }
+  .placeholder { border: 1px dashed var(--border); border-radius: 8px; padding: 14px; color: var(--muted); font-size: 11px; }
+  /* Same thin, themed scrollbar as the app's own panels (globals.css
+     `.modern-scrollbar`) — restated here because this is a separate document
+     with its own palette, so the app's CSS variables never reach it. Applies to
+     the editor's preview and to the standalone HTML export; a PDF has no
+     scrollbar, so WeasyPrint simply ignores it. */
+  html { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  html::-webkit-scrollbar { width: 6px; height: 6px; }
+  html::-webkit-scrollbar-track { background: transparent; }
+  html::-webkit-scrollbar-thumb { background-color: var(--border); border-radius: 9999px; }
+  html::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+  ul.toc { list-style: none; padding: 0; margin: 8px 0; }
+  ul.toc li { padding: 3px 0; border-bottom: 1px dotted var(--border); }
+</style>
+</head>
+<body>
+<div class="sheet">
+{% if build_notes %}
+  <div class="notes"><strong>{{ t.build_notes }}:</strong>
+    <ul>{% for note in build_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+
+{% for block in blocks %}
+  {% if block.block_type == 'cover' %}
+    <div class="cover {{ theme.cover_style }}" id="{{ block.anchor }}">
+      <h1>{{ block.data.title }}</h1>
+      {% if block.data.subtitle %}<div class="sub">{{ block.data.subtitle }}</div>{% endif %}
+      <div class="meta">
+        {{ block.data.project_name }} · {{ block.data.organization }}<br>
+        {{ block.data.audience }}{% if block.data.author %} · {{ block.data.author }}{% endif %}
+      </div>
+    </div>
+
+  {% elif block.block_type == 'toc' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      <ul class="toc">
+        {% for entry in block.data.entries %}<li><a href="#{{ entry.anchor }}">{{ entry.title }}</a></li>{% endfor %}
+      </ul>
+    </div>
+
+  {% elif block.block_type == 'rich_text' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% if block.body_markdown %}{{ block.body_markdown|linebreaks }}{% else %}<p class="empty">{{ t.rich_text_empty }}</p>{% endif %}
+    </div>
+
+  {% elif block.block_type == 'page_break' %}
+    <div class="page-break" id="{{ block.anchor }}"></div>
+
+  {% elif block.block_type == 'project_overview' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      <dl class="dl">
+        <dt>{{ t.organization }}</dt><dd>{{ block.data.organization }}</dd>
+        <dt>{{ t.status }}</dt><dd>{{ block.data.status }}</dd>
+        {% if block.data.description %}<dt>{{ t.description }}</dt><dd>{{ block.data.description }}</dd>{% endif %}
+      </dl>
+      {% if block.data.members %}
+        <table>
+          <thead><tr><th>{{ t.member }}</th><th>{{ t.role }}</th></tr></thead>
+          <tbody>{% for m in block.data.members %}<tr><td>{{ m.name }}</td><td>{{ m.role }}</td></tr>{% endfor %}</tbody>
+        </table>
+      {% endif %}
+    </div>
+
+  {% elif block.block_type == 'datasource_overview' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% if block.data.datasources %}
+        <table>
+          <thead><tr><th>{{ t.name }}</th><th>{{ t.type }}</th><th>{{ t.host_db }}</th><th>{{ t.status }}</th><th>{{ t.tables }}</th></tr></thead>
+          <tbody>{% for d in block.data.datasources %}
+            <tr><td>{{ d.name }}</td><td>{{ d.db_type }}</td><td>{{ d.host }} / {{ d.database }}</td><td>{{ d.connection_status }}</td><td>{{ d.table_count }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      {% else %}<p class="empty">{{ t.no_datasources }}</p>{% endif %}
+    </div>
+
+  {% elif block.block_type == 'catalog_summary' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      <div class="tiles">
+        <div class="tile"><div class="n">{{ block.data.table_count }}</div><div class="l">{{ t.tables }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.column_count }}</div><div class="l">{{ t.columns }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.relation_count }}</div><div class="l">{{ t.relations }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.total_rows }}</div><div class="l">{{ t.total_rows }}</div></div>
+      </div>
+      {% if block.data.roles %}
+        <table>
+          <thead><tr><th>{{ t.table_role }}</th><th>{{ t.count }}</th></tr></thead>
+          <tbody>{% for r in block.data.roles %}<tr><td>{{ r.role }}</td><td>{{ r.count }}</td></tr>{% endfor %}</tbody>
+        </table>
+      {% endif %}
+    </div>
+
+  {% elif block.block_type == 'catalog_table_list' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% if block.data.tables %}
+        <table>
+          <thead><tr><th>{{ t.table }}</th><th>{{ t.entity }}</th><th>{{ t.grain }}</th><th>{{ t.role }}</th><th>{{ t.freshness }}</th><th>{{ t.rows }}</th><th>{{ t.doc }}</th></tr></thead>
+          <tbody>{% for row in block.data.tables %}
+            <tr><td>{{ row.table }}</td><td>{{ row.business_entity }}</td><td>{{ row.grain }}</td><td>{{ row.role }}</td><td>{{ row.freshness }}</td><td>{{ row.row_count|default:'' }}</td><td>{{ row.documentation_status }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      {% else %}<p class="empty">{{ t.no_tables_in_scope }}</p>{% endif %}
+    </div>
+
+  {% elif block.block_type == 'catalog_table_detail' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for row in block.data.tables %}
+        <div class="card">
+          <h3>{{ row.table }}</h3>
+          {% if row.description %}<p>{{ row.description }}</p>{% endif %}
+          <div class="dl">
+            {% if row.grain %}<dt>{{ t.grain }}</dt><dd>{{ row.grain }}</dd>{% endif %}
+            <dt>{{ t.role }}</dt><dd>{{ row.role }}</dd>
+            {% if row.business_entity %}<dt>{{ t.entity }}</dt><dd>{{ row.business_entity }}</dd>{% endif %}
+            {% if row.row_count %}<dt>{{ t.rows }}</dt><dd>{{ row.row_count }}</dd>{% endif %}
+          </div>
+          {% if row.columns %}
+            <table>
+              <thead><tr><th>{{ t.column }}</th><th>{{ t.data_type }}</th><th>{{ t.primary_key_short }}</th><th>{{ t.nullable_short }}</th><th>{{ t.description }}</th></tr></thead>
+              <tbody>{% for c in row.columns %}
+                <tr><td>{{ c.name }}</td><td>{{ c.data_type }}</td><td>{% if c.is_primary_key %}✓{% endif %}</td><td>{% if c.is_nullable %}✓{% endif %}</td><td>{{ c.description }}</td></tr>
+              {% endfor %}</tbody>
+            </table>
+          {% endif %}
+        </div>
+      {% empty %}<p class="empty">{{ t.no_tables_in_scope }}</p>{% endfor %}
+    </div>
+
+  {% elif block.block_type == 'catalog_relations' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% if block.data.relations %}
+        <table>
+          <thead><tr><th>{{ t.from }}</th><th>{{ t.to }}</th><th>{{ t.type }}</th><th>{{ t.role }}</th><th>{{ t.validated }}</th></tr></thead>
+          <tbody>{% for r in block.data.relations %}
+            <tr><td>{{ r.from_table }}.{{ r.from_column }}</td><td>{{ r.to_table }}.{{ r.to_column }}</td><td>{{ r.relation_type }}</td><td>{{ r.role }}</td><td>{% if r.is_validated %}✓{% else %}—{% endif %}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      {% else %}<p class="empty">{{ t.no_relations_in_scope }}</p>{% endif %}
+    </div>
+
+  {% elif block.block_type == 'datasource_documents' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% if block.data.documents %}
+        <table>
+          <thead><tr><th>{{ t.document }}</th><th>{{ t.datasource }}</th><th>{{ t.type }}</th><th>{{ t.summary }}</th></tr></thead>
+          <tbody>{% for d in block.data.documents %}
+            <tr><td>{{ d.title }}</td><td>{{ d.datasource }}</td><td>{{ d.content_type }}</td><td>{{ d.summary }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      {% else %}<p class="empty">{{ t.no_documents_in_scope }}</p>{% endif %}
+    </div>
+
+  {% elif block.block_type == 'doc_insights' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for g in block.data.groups %}
+        <h3>{{ g.kind }}</h3>
+        <table>
+          <thead><tr><th>{{ t.rule }}</th><th>{{ t.applies_to }}</th><th>{{ t.source }}</th></tr></thead>
+          <tbody>{% for i in g.insights %}
+            <tr><td>{{ i.statement }}{% if i.evidence %}<br><em>« {{ i.evidence }} »</em>{% endif %}</td><td>{{ i.target }}</td><td>{{ i.source }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      {% empty %}<p class="empty">{{ t.no_insights_in_scope }}</p>{% endfor %}
+    </div>
+
+  {% elif block.block_type == 'kpi_catalog' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for d in block.data.domains %}
+        <h3>{{ d.domain }}</h3>
+        <table>
+          <thead><tr><th>{{ t.kpi }}</th><th>{{ t.description }}</th><th>{{ t.formula }}</th><th>{{ t.granularity }}</th><th>{{ t.status }}</th></tr></thead>
+          <tbody>{% for k in d.kpis %}
+            <tr><td>{{ k.name }}</td><td>{{ k.description }}</td><td>{{ k.formula }}</td><td>{{ k.granularity }}</td><td>{{ k.status }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      {% empty %}<p class="empty">{{ t.no_kpis_in_scope }}</p>{% endfor %}
+    </div>
+
+  {% elif block.block_type == 'kpi_lineage' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for entry in block.data.entries %}
+        <div class="card">
+          <h3>{{ entry.kpi }}</h3>
+          <div class="dl">
+            <dt>{{ t.domain }}</dt><dd>{{ entry.domain }}</dd>
+            {% if entry.formula %}<dt>{{ t.formula }}</dt><dd>{{ entry.formula }}</dd>{% endif %}
+            {% if entry.granularity %}<dt>{{ t.granularity }}</dt><dd>{{ entry.granularity }}</dd>{% endif %}
+          </div>
+          <table>
+            <thead><tr><th>{{ t.source_column }}</th><th>{{ t.datasource }}</th><th>{{ t.role }}</th><th>{{ t.aggregation }}</th></tr></thead>
+            <tbody>{% for c in entry.columns %}
+              <tr><td>{{ c.column }}</td><td>{{ c.datasource }}</td><td>{{ c.role }}</td><td>{{ c.aggregation }}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+      {% empty %}<p class="empty">{{ t.no_lineage_in_scope }}</p>{% endfor %}
+      {% if block.data.missing_lineage %}
+        <p class="muted"><strong>{{ t.validated_kpis_without_lineage }}:</strong> {% for name in block.data.missing_lineage %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+    </div>
+
+  {% elif block.block_type == 'kpi_source_documents' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for doc in block.data.documents %}
+        <div class="card">
+          <h3>{{ doc.title }}</h3>
+          <div class="dl">
+            <dt>{{ t.type }}</dt><dd>{{ doc.file_type }}</dd>
+            {% if doc.uploaded_at %}<dt>{{ t.uploaded }}</dt><dd>{{ doc.uploaded_at }}</dd>{% endif %}
+          </div>
+          <table>
+            <thead><tr><th>{{ t.kpi }}</th><th>{{ t.status }}</th><th>{{ t.source_excerpt }}</th></tr></thead>
+            <tbody>{% for k in doc.kpis %}
+              <tr><td>{{ k.kpi }}</td><td>{{ k.status }}</td><td>{{ k.excerpt }}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+      {% empty %}{% if not block.data.without_document %}<p class="empty">{{ t.no_source_documents }}</p>{% endif %}{% endfor %}
+      {% if block.data.without_document %}
+        <p class="muted"><strong>{{ t.kpis_without_source_document }}:</strong> {% for k in block.data.without_document %}{{ k.kpi }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+    </div>
+
+  {% elif block.block_type == 'sql_queries' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for q in block.data.queries %}
+        <div class="card">
+          <h3>{{ q.datasource }} — {{ q.name }}</h3>
+          <div class="dl">
+            <dt>{{ t.dialect }}</dt><dd>{{ q.dialect }}</dd>
+            <dt>{{ t.status }}</dt><dd>{{ q.status }}</dd>
+          </div>
+          {% if q.prompt %}<p class="muted">{{ q.prompt }}</p>{% endif %}
+          <p class="muted"><strong>{{ t.source_sql }}</strong></p>
+          <pre class="code">{{ q.source_sql }}</pre>
+        </div>
+      {% empty %}<p class="empty">{{ t.no_final_sql }}</p>{% endfor %}
+    </div>
+
+  {% elif block.block_type == 'data_quality' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      <div class="tiles">
+        <div class="tile"><div class="n">{{ block.data.empty_tables|length }}</div><div class="l">{{ t.empty_tables }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.without_primary_key|length }}</div><div class="l">{{ t.tables_without_primary_key }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.mostly_null|length }}</div><div class="l">{{ t.mostly_null_columns }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.not_profiled_count }}</div><div class="l">{{ t.not_profiled }}</div></div>
+      </div>
+      {% if block.data.mostly_null %}
+        <table>
+          <thead><tr><th>{{ t.column }}</th><th>{{ t.null_percent }}</th></tr></thead>
+          <tbody>{% for c in block.data.mostly_null %}<tr><td>{{ c.column }}</td><td>{{ c.null_percent }}%</td></tr>{% endfor %}</tbody>
+        </table>
+        {% if block.data.mostly_null_more %}<p class="muted">+{{ block.data.mostly_null_more }} {{ t.more_suffix }}</p>{% endif %}
+      {% endif %}
+      {% if block.data.without_primary_key %}
+        <p class="muted"><strong>{{ t.tables_without_primary_key }}:</strong> {% for name in block.data.without_primary_key %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if block.data.without_primary_key_more %} +{{ block.data.without_primary_key_more }} {{ t.more_suffix }}{% endif %}</p>
+      {% endif %}
+      {% if block.data.constant_columns %}
+        <p class="muted"><strong>{{ t.constant_columns }}:</strong> {% for name in block.data.constant_columns %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if block.data.constant_columns_more %} +{{ block.data.constant_columns_more }} {{ t.more_suffix }}{% endif %}</p>
+      {% endif %}
+      {% if block.data.empty_tables %}
+        <p class="muted"><strong>{{ t.empty_tables }}:</strong> {% for name in block.data.empty_tables %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+      {% if not block.data.mostly_null and not block.data.without_primary_key and not block.data.constant_columns and not block.data.empty_tables %}
+        <p class="empty">{{ t.nothing_flagged }}</p>
+      {% endif %}
+    </div>
+
+  {# The diagram blocks. `|safe` is sound here and only here: the SVG is
+     generated by our own documentation/diagrams.py, which XML-escapes every
+     piece of user data (table names, labels) before it reaches the markup.
+     Nothing user-authored is passed through unescaped. #}
+  {% elif block.block_type == 'catalog_erd' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% if block.data.svg %}
+        <div class="diagram">{{ block.data.svg|safe }}</div>
+        <p class="muted">{{ t.tables_drawn }}: {{ block.data.table_count }}{% if block.data.truncated %} (+{{ block.data.truncated }} {{ t.more_suffix }}){% endif %}</p>
+      {% else %}<p class="empty">{{ t.no_diagram_data }}</p>{% endif %}
+      {% if block.data.edges %}
+        <table>
+          <thead><tr><th>{{ t.from }}</th><th>{{ t.to }}</th><th>{{ t.type }}</th></tr></thead>
+          <tbody>{% for e in block.data.edges %}<tr><td>{{ e.from }}</td><td>{{ e.to }}</td><td>{{ e.relation_type }}</td></tr>{% endfor %}</tbody>
+        </table>
+      {% endif %}
+    </div>
+
+  {% elif block.block_type == 'agent_workflows' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for w in block.data.workflows %}
+        <div class="card">
+          <h3>{{ w.name }}</h3>
+          <div class="dl">
+            <dt>{{ t.status }}</dt><dd>{{ w.status }}</dd>
+            <dt>{{ t.nodes }}</dt><dd>{{ w.node_count }}</dd>
+          </div>
+          {% if w.description %}<p>{{ w.description }}</p>{% endif %}
+          {% if w.svg %}<div class="diagram">{{ w.svg|safe }}</div>{% else %}<p class="muted">{{ t.diagram_omitted }}</p>{% endif %}
+          {% if w.steps %}
+            <table>
+              <thead><tr><th>{{ t.step }}</th><th>{{ t.type }}</th><th>{{ t.next_steps }}</th></tr></thead>
+              <tbody>{% for s in w.steps %}<tr><td>{{ s.label }}</td><td>{{ s.node_type }}</td><td>{{ s.next }}</td></tr>{% endfor %}</tbody>
+            </table>
+          {% endif %}
+        </div>
+      {% empty %}<p class="empty">{{ t.no_workflows }}</p>{% endfor %}
+    </div>
+
+  {% elif block.block_type == 'appendix_raw' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% for dataset in block.data.datasets %}
+        <h3>{{ dataset.name }} ({{ dataset.format|upper }})</h3>
+        <pre class="code">{{ dataset.content }}</pre>
+        {% if dataset.truncated %}<p class="muted">+{{ dataset.truncated }} {{ t.truncated_chars }}.</p>{% endif %}
+      {% empty %}<p class="empty">{{ t.no_appendix_data }}</p>{% endfor %}
+    </div>
+
+  {% elif block.block_type == 'glossary' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      {% if block.data.business_entities %}
+        <p><strong>{{ t.business_entities }}:</strong> {% for e in block.data.business_entities %}<span class="pill">{{ e }}</span> {% endfor %}</p>
+      {% endif %}
+      {% if block.data.domains %}
+        <dl class="dl">{% for d in block.data.domains %}<dt>{{ d.name }}</dt><dd>{{ d.description }}</dd>{% endfor %}</dl>
+      {% endif %}
+      {% if not block.data.business_entities and not block.data.domains %}<p class="empty">{{ t.glossary_empty }}</p>{% endif %}
+    </div>
+
+  {% elif block.block_type == 'coverage_report' %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      <div class="tiles">
+        <div class="tile"><div class="n">{{ block.data.score.percent }}%</div><div class="l">{{ t.documented }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.score.tables_documented }}/{{ block.data.score.tables_total }}</div><div class="l">{{ t.tables_ready }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.columns.missing_description }}</div><div class="l">{{ t.columns_without_description }}</div></div>
+        <div class="tile"><div class="n">{{ block.data.relations.unvalidated }}</div><div class="l">{{ t.unvalidated_relations }}</div></div>
+      </div>
+      {% if block.data.tables.missing_grain %}
+        <p class="muted"><strong>{{ t.missing_grain }}:</strong> {% for name in block.data.tables.missing_grain %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if block.data.tables.missing_grain_more %} +{{ block.data.tables.missing_grain_more }} {{ t.more_suffix }}{% endif %}</p>
+      {% endif %}
+      {% if block.data.kpis.validated_without_lineage %}
+        <p class="muted"><strong>{{ t.validated_kpis_without_lineage }}:</strong> {% for k in block.data.kpis.validated_without_lineage %}{{ k }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+    </div>
+
+  {% else %}
+    <div class="block" id="{{ block.anchor }}">
+      <h2>{{ block.title }}</h2>
+      <div class="placeholder">{{ t.placeholder_block }} ({{ block.block_type }})</div>
+    </div>
+  {% endif %}
+{% endfor %}
+</div>
+</body>
+</html>{% endautoescape %}
