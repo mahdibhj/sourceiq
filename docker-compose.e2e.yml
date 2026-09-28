@@ -1,0 +1,22 @@
+# Overlay for the Playwright e2e suite (frontend/e2e). Never use it for a real
+# deployment: it lifts the API rate limits, because every e2e request reaches
+# the API from the BFF's single IP and the suite registers/logs in dozens of
+# users per minute. The specs also save PostgreSQL datasources on `localhost`
+# (never connected to), which the outbound host guard refuses unless allowed.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+#   cd frontend && E2E_BASE_URL=http://localhost:${PROXY_PORT:-8180} npm run test:e2e
+x-e2e-env: &e2e-env
+  API_THROTTLE_ANON: "100000/min"
+  API_THROTTLE_USER: "1000000/hour"
+  API_THROTTLE_LOGIN: "100000/min"
+  API_THROTTLE_LOGIN_ACCOUNT: "100000/hour"
+  API_THROTTLE_REGISTER: "100000/hour"
+  API_THROTTLE_CONNECTION_TEST: "100000/min"
+  DATASOURCES_ALLOWED_PRIVATE_HOSTS: "localhost"
+
+services:
+  backend:
+    environment: *e2e-env
+  celery:
+    environment: *e2e-env
