@@ -1,0 +1,80 @@
+# TLS overlay — terminates HTTPS at Traefik with a Let's Encrypt certificate.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+#
+# Kept as an overlay rather than folded into docker-compose.yml for one
+# reason: a local machine has no public domain, so ACME cannot issue a
+# certificate there, and a base file that always demanded one would make the
+# ordinary `docker compose up -d` fail. Development stays on plain HTTP over
+# ${PROXY_PORT}; a deployment adds this file and gets HTTPS, HSTS and an
+# HTTP→HTTPS redirect — nothing to remember beyond the extra `-f`.
+#
+# Required in .env when this overlay is used:
+#   PROXY_DOMAIN=app.example.com     the name the certificate is issued for
+#   ACME_EMAIL=ops@example.com       expiry notices from Let's Encrypt
+#   COOKIE_SECURE=true               the session cookies now ride HTTPS only
+#   ALLOWED_HOSTS=app.example.com    Django refuses everything else
+#   FRONTEND_URL=https://app.example.com
+#   DJANGO_SETTINGS_MODULE=config.settings.production
+#
+# See OPERATIONS.md §1 for the full deployment sequence, including the two
+# checks to run afterwards.
+
+services:
+  proxy:
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.constraints=Label(`com.docker.compose.project`,`sourceiq`)"
+      - "--entrypoints.web.address=:80"
+      # Everything arriving on :80 is bounced to :443 by the entrypoint
+      # itself, so no router can accidentally stay reachable over plain HTTP.
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.le.acme.email=${ACME_EMAIL:?ACME_EMAIL is required with the TLS overlay}"
+      - "--certificatesresolvers.le.acme.storage=/acme/acme.json"
+      - "--certificatesresolvers.le.acme.tlschallenge=true"
+    # `!override`: replaces the base file's loopback-only port instead of
+    # being merged with it — a real deployment listens on every interface.
+    ports: !override
+      - "${PROXY_PORT:-8180}:80"
+      - "${PROXY_TLS_PORT:-8443}:443"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      # acme.json holds the private key of the issued certificate. A named
+      # volume, not a bind mount: Traefik requires 0600 on it, which Windows
+      # bind mounts cannot express.
+      - "acme:/acme"
+
+  backend:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sourceiq-backend-ws.rule=Host(`${PROXY_DOMAIN:?PROXY_DOMAIN is required with the TLS overlay}`) && PathPrefix(`/ws`)"
+      - "traefik.http.routers.sourceiq-backend-ws.entrypoints=websecure"
+      - "traefik.http.routers.sourceiq-backend-ws.tls.certresolver=le"
+      - "traefik.http.routers.sourceiq-backend-ws.priority=100"
+      - "traefik.http.services.sourceiq-backend-ws.loadbalancer.server.port=8000"
+
+  frontend:
+    # No longer published directly: with TLS terminating at the proxy, a port
+    # bypassing it would serve the whole app in clear text
+    # (docs/SECURITY_REVIEW.md S-12).
+    # `!reset`, not `[]`: Compose merges lists, so `ports: []` left the base
+    # file's plain-HTTP port published next to HTTPS (verified with
+    # `docker compose ... config`).
+    ports: !reset []
+    environment:
+      # Forced, not left to .env: over HTTPS the session cookies must never
+      # be sent in clear.
+      COOKIE_SECURE: "true"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sourceiq-frontend.rule=Host(`${PROXY_DOMAIN:?PROXY_DOMAIN is required with the TLS overlay}`)"
+      - "traefik.http.routers.sourceiq-frontend.entrypoints=websecure"
+      - "traefik.http.routers.sourceiq-frontend.tls.certresolver=le"
+      - "traefik.http.routers.sourceiq-frontend.priority=1"
+      - "traefik.http.services.sourceiq-frontend.loadbalancer.server.port=3000"
+
+volumes:
+  acme:
