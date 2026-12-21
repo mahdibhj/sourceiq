@@ -45,7 +45,7 @@ langgraph==1.2.9
 langgraph-checkpoint-postgres==3.1.3
 channels==4.3.2
 channels-redis==4.3.0
-uvicorn==0.51.0
+uvicorn==0.58.0
 # daphne isn't the runtime server (gunicorn+uvicorn is, §8.1) — it's only
 # pulled in by channels.testing's own __init__ (ChannelsLiveServerTestCase),
 # which WebsocketCommunicator-based tests import. Test/dev dependency.
