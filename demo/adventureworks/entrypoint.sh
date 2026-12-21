@@ -52,6 +52,19 @@ for _ in $(seq 1 90); do
 done
 [ "$ready" = 1 ] || fail "SQL Server did not accept the SA login within 3 minutes."
 
+# Accepting the SA login is not the end of startup: on a restart, the
+# restored database is still being recovered and any statement that touches
+# it fails with "Database 5 cannot be autostarted during server shutdown or
+# startup" (Msg 904). sys.databases can be read without starting it.
+echo "adventureworks: waiting for ${DB_NAME} to come online"
+for _ in $(seq 1 90); do
+    state="$(sqlcmd_sa -h -1 -W -Q "SET NOCOUNT ON; SELECT COALESCE((SELECT state_desc FROM sys.databases WHERE name = N'${DB_NAME}'), N'ABSENT')" 2>/dev/null | tr -d '[:space:]' || true)"
+    case "$state" in
+        ONLINE|ABSENT) break ;;
+    esac
+    sleep 2
+done
+
 # T-SQL string literal: double every single quote.
 reader_password_sql="${DEMO_MSSQL_READER_PASSWORD//\'/\'\'}"
 
@@ -83,7 +96,18 @@ GRANT VIEW DEFINITION TO [${READER_LOGIN}];
 GO
 SQL
 
-if ! sqlcmd_sa -i "$setup_sql"; then
+# The setup is idempotent: if SQL Server is still finishing its startup
+# (Msg 904 above), try again for up to a minute before giving up.
+setup_ok=0
+for attempt in $(seq 1 12); do
+    if sqlcmd_sa -i "$setup_sql"; then
+        setup_ok=1
+        break
+    fi
+    echo "adventureworks: setup attempt ${attempt} failed, retrying in 5 s"
+    sleep 5
+done
+if [ "$setup_ok" != 1 ]; then
     rm -f "$setup_sql"
     kill -TERM "$pid" 2>/dev/null || true
     fail "setup failed (see the SQL Server message above)."
