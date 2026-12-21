@@ -63,7 +63,7 @@ cp .env.example .env
 # Fill in every "change-me" value: POSTGRES_PASSWORD (and the same password in DATABASE_URL),
 # REDIS_PASSWORD (and in the four redis:// URLs), API_SECRET_KEY, FERNET_KEY, BACKUP_PASSPHRASE.
 # .env.example shows a one-line command to generate each one. The backend refuses to start with example secrets.
-docker compose up -d --build
+docker compose up -d --build --wait   # returns once the backend has migrated its database
 docker compose exec backend python manage.py createsuperuser   # optional: a platform super user
 ```
 
@@ -88,8 +88,9 @@ In `.env`, set:
   explicitly allowed, and the demo database lives on the compose network.
 
 ```bash
-docker compose --profile demo up -d --build
-# wait until the adventureworks container is healthy (about 90 s on first start)
+# --wait returns once every service is healthy: the backend has migrated its
+# database and the demo database is restored (a few minutes on the first start)
+docker compose --profile demo up -d --build --wait
 docker compose exec backend python manage.py seed_demo
 ```
 
