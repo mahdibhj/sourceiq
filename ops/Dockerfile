@@ -6,7 +6,7 @@
 # needs the network before it can do anything is a backup service that stops
 # working the day the package mirror is unreachable — which tends to be the
 # same day everything else is going wrong.
-FROM postgres:16-alpine
+FROM postgres:19-alpine
 
 RUN apk add --no-cache openssl
 
