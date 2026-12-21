@@ -19,7 +19,7 @@ RUN apk add --no-cache curl \
     && echo "$ADVENTUREWORKS_SHA256  /AdventureWorks2022.bak" | sha256sum -c -
 
 
-FROM mcr.microsoft.com/mssql/server:2022-latest
+FROM mcr.microsoft.com/mssql/server:2025-latest
 
 COPY --from=fetch --chown=mssql:mssql /AdventureWorks2022.bak /opt/adventureworks/AdventureWorks2022.bak
 COPY --chmod=0755 entrypoint.sh /opt/adventureworks/entrypoint.sh
