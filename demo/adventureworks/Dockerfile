@@ -6,7 +6,7 @@
 # served that day would make the demo unreproducible, and would restore an
 # unverified file into a database server.
 
-FROM alpine:3.20 AS fetch
+FROM alpine:3.25 AS fetch
 
 # AdventureWorks (OLTP) 2022, from the `adventureworks` release of
 # github.com/microsoft/sql-server-samples (MIT licence). The release asset has
