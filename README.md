@@ -9,6 +9,23 @@ for or deploy to any platform: understanding the source is the deliverable.
 
 License: [MIT](LICENSE)
 
+![Knowledge graph of the AdventureWorks demo: 71 tables, their 91 declared relations and the queries that read them](docs/images/graph.png)
+
+<table>
+  <tr>
+    <td><img src="docs/images/profiling.png" alt="Data Profiling: coverage and per-table statistics"></td>
+    <td><img src="docs/images/quality.png" alt="Quality &amp; Integrity: findings computed from profiling"></td>
+    <td><img src="docs/images/lineage.png" alt="Data Lineage: queries, views and procedures with the tables they read and write"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Profiling</sub></td>
+    <td align="center"><sub>Quality &amp; integrity</sub></td>
+    <td align="center"><sub>Lineage of queries, views and procedures</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots: the bundled <a href="#try-the-demo">AdventureWorks demo</a> (Microsoft's sample database on SQL Server).</sub>
+
 ## The journey
 
 ```
