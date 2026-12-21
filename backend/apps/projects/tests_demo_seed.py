@@ -157,6 +157,28 @@ class SeedDemoTests(TestCase):
             self.run_seed()
         self.assertEqual(DataSource.objects.get().connection_status, DataSource.ConnectionStatus.FAILED)
 
+    def test_a_table_that_fails_to_profile_is_tried_once_more(self, mock_get_connector, *mocks):
+        attempts = {}
+
+        class ColdServer(FakeConnector):
+            """Every table times out on its first scan; Person.Person never recovers."""
+
+            def profile_table(self, ds_table):
+                key = f"{ds_table.schema_name}.{ds_table.table_name}"
+                attempts[key] = attempts.get(key, 0) + 1
+                if attempts[key] == 1 or key == "Person.Person":
+                    raise RuntimeError("connection timed out\n[SQL: SELECT count(*) FROM a_very_long_statement]")
+                super().profile_table(ds_table)
+
+        mock_get_connector.side_effect = ColdServer
+        output = self.run_seed()
+
+        self.assertTrue(attempts)
+        self.assertEqual(set(attempts.values()), {2})
+        self.assertIn("(1 failed)", output)
+        self.assertIn("Person.Person: connection timed out", output)
+        self.assertNotIn("a_very_long_statement", output)
+
     def test_the_demo_host_must_be_declared_like_any_private_host(self, *mocks):
         # The seed writes through the ORM, not the API serializer: it applies
         # the private-host guard itself instead of being the way around it.
