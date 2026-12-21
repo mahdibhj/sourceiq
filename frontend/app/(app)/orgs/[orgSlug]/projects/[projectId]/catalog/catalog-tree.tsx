@@ -230,7 +230,7 @@ function SchemaNode({
                 )}
                 <span className="truncate">{table.table_name}</span>
               </span>
-              <StatusPill tone={READINESS_TONE[table.documentation_status]}>{table.documentation_status}</StatusPill>
+              <StatusPill tone={READINESS_TONE[table.documentation_status]}>{table.documentation_status.replace("_", " ")}</StatusPill>
             </button>
           ))}
         </div>

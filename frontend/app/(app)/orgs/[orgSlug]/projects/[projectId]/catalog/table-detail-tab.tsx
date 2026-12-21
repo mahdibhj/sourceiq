@@ -117,7 +117,7 @@ function TableHeader({ table }: { table: DsTable }) {
         )}
       </div>
       <div className="flex items-center gap-2">
-        <StatusPill tone={READINESS_TONE[table.documentation_status]}>{table.documentation_status}</StatusPill>
+        <StatusPill tone={READINESS_TONE[table.documentation_status]}>{table.documentation_status.replace("_", " ")}</StatusPill>
         {table.is_documented && <StatusPill tone="success">documented</StatusPill>}
         {/* Column statistics of an API table describe a sample, not every row. */}
         {basis && !basis.complete && (
