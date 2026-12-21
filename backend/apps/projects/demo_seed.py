@@ -170,11 +170,22 @@ def seed_demo(*, host=None, port=None, reader_password=None, username=None, user
 
     started = time.monotonic()
     failures = []
-    for ds_table in ds_tables.select_related("datasource__db_type").order_by("schema_name", "table_name"):
-        try:
-            connector.profile_table(ds_table)
-        except Exception as exc:  # noqa: BLE001 — one table's failure is reported, the others still profiled
-            failures.append(f"{ds_table.schema_name}.{ds_table.table_name}: {exc}")
+    # A table that fails is tried once more at the end: on a SQL Server that
+    # has just been restored, the first scans can time out while it warms up.
+    pending = list(ds_tables.select_related("datasource__db_type").order_by("schema_name", "table_name"))
+    for attempt in (1, 2):
+        failed = []
+        for ds_table in pending:
+            try:
+                connector.profile_table(ds_table)
+            except Exception as exc:  # noqa: BLE001 — one table's failure is reported, the others still profiled
+                failed.append((ds_table, exc))
+        pending = [ds_table for ds_table, _ in failed]
+        if not pending:
+            break
+    for ds_table, exc in failed:
+        # The driver's message ends with the whole SQL statement: keep its first line.
+        failures.append(f"{ds_table.schema_name}.{ds_table.table_name}: {str(exc).splitlines()[0]}")
     report.step(
         "profiling",
         started,
