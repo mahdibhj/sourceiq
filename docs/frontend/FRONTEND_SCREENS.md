@@ -101,7 +101,7 @@ Not applied to: SQL Intelligence's `ResultGrid` (row order is the query's own `O
 | Collapse toggle | Icon button (36px square, outlined) | Toggles the sidebar between full width (250px) and an icon-only rail (68px, hover tooltips per item); persisted to `localStorage`. `CollapseIcon` draws a panel bar with the chevron on either side, keeping the same gap in both states |
 | Org breadcrumb | Link → `/orgs/[orgSlug]/projects` | One level up, out of the project |
 | Project name + settings gear | Text + icon link → `.../settings` | The project heading. The gear needs `project_settings: view` |
-| Section nav — see the order below, filtered by permission | Icon + label links, uppercase section labels (hidden when collapsed), one soft-highlighted active state | The leading `*` on Agents Studio marks the AI Insights section as experimental — it ships ahead of the rest of the product's maturity (the autonomous agents of [`AUTONOMOUS_AGENT.md`](../AUTONOMOUS_AGENT.md) especially). Nav label only: the page heading is unchanged |
+| Section nav — see the order below, filtered by permission | Icon + label links, uppercase section labels (hidden when collapsed), one soft-highlighted active state | A small **Beta** badge after Agents Studio marks the AI Insights section as experimental — it ships ahead of the rest of the product's maturity (the autonomous agents of [`AUTONOMOUS_AGENT.md`](../AUTONOMOUS_AGENT.md) especially). Nav only (hidden when collapsed): the link's accessible name and the page heading stay "Agents Studio" |
 | Sign out | Icon button, sidebar footer | Sign out |
 | Page scroll area (`<main>`) | `modern-scrollbar` | Themed scrollbar, same as every inner panel |
 
@@ -121,7 +121,7 @@ Not applied to: SQL Intelligence's `ResultGrid` (row order is the query's own `O
 | **Analyze** | SQL Intelligence | `/sqldev` | `sqldev` |
 | | Business Rules & KPIs | `/kpis` | `kpis` |
 | | Documentation | `/documentation` | `documentation` |
-| **AI Insights** | *Agents Studio | `/agents-studio` | `agents_studio` |
+| **AI Insights** | Agents Studio (Beta badge) | `/agents-studio` | `agents_studio` |
 | | Agents Workspace | `/agents-workspace` | `agents_workspace` |
 
 Discovery and Data Profiling are project-wide screens: Discovery compares every source's object listing with the catalog and introspects a selection; Data Profiling shows coverage across all tables and runs profiling. Both reuse the catalog endpoints, and Schema Explorer's per-datasource picker and dashboard offer the same actions per datasource. API endpoint discovery (OpenAPI/`$metadata` proposals) is in Data Sources (§4.2bis). Settings is not a nav item: it's the gear next to the project name (module `project_settings`). Some routes keep short internal names (`/catalog` for Schema Explorer, `/sqldev` for SQL Intelligence, `/kpis` for Business Rules & KPIs). Browser tab titles follow the nav labels (`components/document-title.tsx`: "Schema Explorer · Project", "Overview · Project", …).

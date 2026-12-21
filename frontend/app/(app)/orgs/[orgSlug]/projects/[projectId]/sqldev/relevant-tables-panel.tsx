@@ -164,7 +164,7 @@ export function RelevantTablesPanel({
                 {t.description && <p className="truncate text-xs text-muted-foreground">{t.description}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <StatusPill tone={READINESS_TONE[t.documentation_status]}>{t.documentation_status}</StatusPill>
+                <StatusPill tone={READINESS_TONE[t.documentation_status]}>{t.documentation_status.replace("_", " ")}</StatusPill>
                 <button
                   type="button"
                   onClick={() => removeTable(t.id)}
@@ -205,7 +205,7 @@ export function RelevantTablesPanel({
                   <span className="truncate">
                     {t.schema_name}.{t.table_name}
                   </span>
-                  <StatusPill tone={READINESS_TONE[t.documentation_status]}>{t.documentation_status}</StatusPill>
+                  <StatusPill tone={READINESS_TONE[t.documentation_status]}>{t.documentation_status.replace("_", " ")}</StatusPill>
                 </button>
               ))}
             </div>

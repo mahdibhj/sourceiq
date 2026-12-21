@@ -51,7 +51,7 @@ describe("ProjectSidebar", () => {
       "SQL Intelligence",
       "Business Rules & KPIs",
       "Documentation",
-      "*Agents Studio",
+      "Agents Studio",
       "Agents Workspace",
     ]);
   });

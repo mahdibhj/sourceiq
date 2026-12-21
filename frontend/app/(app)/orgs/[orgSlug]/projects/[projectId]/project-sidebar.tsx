@@ -14,7 +14,7 @@ import { type PermissionGrid, type ProjectModule, can } from "@/types/authz";
 // gets server-rendered on first paint, and localStorage doesn't exist there.
 const COLLAPSED_STORAGE_KEY = "project-sidebar-collapsed";
 
-type NavItem = { href: string; label: string; icon: React.ReactNode; module: ProjectModule };
+type NavItem = { href: string; label: string; icon: React.ReactNode; module: ProjectModule; beta?: boolean };
 
 // Panel bar stays at the same x in both states so only the chevron flips; the
 // chevron keeps a 1.5-unit gap from the bar either way (they used to overlap
@@ -311,13 +311,12 @@ export function ProjectSidebar({
       ],
     },
     {
-      // The "*" on Agents Studio marks the AI
-      // section as shipping ahead of the rest of the product's maturity (the
-      // autonomous agents of AUTONOMOUS_AGENT.md especially) — the label is
-      // where a user actually sees that.
+      // The "Beta" badge on Agents Studio marks the AI section as shipping
+      // ahead of the rest of the product's maturity (the autonomous agents of
+      // AUTONOMOUS_AGENT.md especially) — the sidebar is where a user sees that.
       title: "AI Insights",
       items: [
-        { href: `${base}/agents-studio`, label: "*Agents Studio", icon: <AgentsStudioIcon />, module: "agents_studio" },
+        { href: `${base}/agents-studio`, label: "Agents Studio", icon: <AgentsStudioIcon />, module: "agents_studio", beta: true },
         { href: `${base}/agents-workspace`, label: "Agents Workspace", icon: <AgentsWorkspaceIcon />, module: "agents_workspace" },
       ],
     },
@@ -431,6 +430,11 @@ export function ProjectSidebar({
                   >
                     <span className="shrink-0">{item.icon}</span>
                     {!collapsed && <span className="truncate">{item.label}</span>}
+                    {!collapsed && item.beta && (
+                      <span className="ml-auto rounded-full border border-border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Beta
+                      </span>
+                    )}
                   </Link>
                   {collapsed && (
                     <span className="pointer-events-none absolute left-full top-1/2 z-20 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs font-semibold text-background opacity-0 transition-opacity group-hover:opacity-100">
