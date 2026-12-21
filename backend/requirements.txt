@@ -34,7 +34,7 @@ sqlglot==30.41.0
 requests==2.34.2
 # In-memory, locked-down SQL engine for previewing API datasources
 # (API_DATASOURCES.md, apps/datasources/api/sandbox.py).
-duckdb==1.5.5
+duckdb==2.0.1
 # Parsing a third party's OData $metadata without XML entity attacks
 # (apps/datasources/api/odata.py).
 defusedxml==0.7.1
