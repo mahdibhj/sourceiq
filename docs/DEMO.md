@@ -131,9 +131,10 @@ and the backend restarted (`docker compose up -d backend celery`).
 ### 3.2 Start
 
 ```bash
-docker compose --profile demo up -d --build
-# wait until the demo database reports healthy (first start: restore included)
-docker compose --profile demo ps adventureworks
+# --wait returns once every service is healthy: the backend has applied its
+# migrations (a few minutes on a fresh database) and the demo database is
+# restored. Without it, seed_demo can start before the migrations are done.
+docker compose --profile demo up -d --build --wait
 docker compose exec backend python manage.py seed_demo
 ```
 

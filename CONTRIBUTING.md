@@ -30,7 +30,7 @@ cp .env.example .env
 # Fill in the generated values described in .env.example:
 # POSTGRES_PASSWORD (and the same password in DATABASE_URL), REDIS_PASSWORD
 # (and in the four redis:// URLs), API_SECRET_KEY, FERNET_KEY, BACKUP_PASSPHRASE.
-docker compose up -d --build
+docker compose up -d --build --wait
 ```
 
 The app is served at `http://localhost:8180` (Traefik proxy, `PROXY_PORT`).
