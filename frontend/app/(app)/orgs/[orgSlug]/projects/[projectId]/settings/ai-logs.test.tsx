@@ -85,6 +85,11 @@ describe("AILogs", () => {
   it("re-fetches with the selected task when the Task filter changes", async () => {
     render(<AILogs projectId={3} logs={[log()]} />);
     await waitFor(() => expect(mockListLLMLogFilterOptions).toHaveBeenCalledWith(3));
+    // The options arrive after the call resolves; changing a <select> to a
+    // value it doesn't list yet is silently ignored.
+    await waitFor(() =>
+      expect(screen.getByDisplayValue("All tasks").querySelector('option[value="suggest_lineage"]')).not.toBeNull()
+    );
 
     fireEvent.change(screen.getByDisplayValue("All tasks"), { target: { value: "suggest_lineage" } });
 

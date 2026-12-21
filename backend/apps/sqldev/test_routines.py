@@ -489,8 +489,9 @@ class LivePostgresRoutineTests(TransactionTestCase):
             project=project,
             db_type=DBType.objects.get(code="postgresql"),
             name="test-pg",
-            host="postgres",
-            port=5432,
+            # The test database itself, wherever it runs (compose: "postgres", CI: localhost).
+            host=connection.settings_dict["HOST"] or "postgres",
+            port=int(connection.settings_dict["PORT"] or 5432),
             database_name=connection.settings_dict["NAME"],
             username=connection.settings_dict["USER"] or "postgres",
             password_encrypted=connection.settings_dict["PASSWORD"] or "postgres",
