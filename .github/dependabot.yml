@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      pip-minor-and-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -23,8 +26,17 @@ updates:
       - /demo/adventureworks
     schedule:
       interval: weekly
+    # A new major of a base image (PostgreSQL, Node, Python, SQL Server) is a
+    # migration — a PostgreSQL major needs pg_upgrade or a dump and restore of
+    # the data volume — so it is done by hand, not proposed as a bump.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
