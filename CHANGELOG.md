@@ -4,6 +4,19 @@ All notable changes to SourceIQ are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] — 2026-12-21
+
+### Fixed
+
+- The demo database no longer fails to restart on an existing volume: its setup waited only for the SA
+  login, not for AdventureWorks to finish recovering (SQL Server Msg 904), and restarted in a loop.
+
+### Changed
+
+- Dependency updates: GitHub Actions, the frontend's minor and patch updates, `django-cors-headers` 4.9,
+  `pyyaml` 6.0.5, `coverage` 7.18. Dependabot now groups minor and patch updates and no longer proposes
+  major versions of the Docker base images.
+
 ## [0.1.0] — 2026-12-21
 
 First public release.
@@ -37,4 +50,5 @@ First public release.
   [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md). Report vulnerabilities privately, see
   [`SECURITY.md`](SECURITY.md).
 
+[0.1.1]: https://github.com/mahdibhj/sourceiq/releases/tag/v0.1.1
 [0.1.0]: https://github.com/mahdibhj/sourceiq/releases/tag/v0.1.0
