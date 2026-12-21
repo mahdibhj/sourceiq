@@ -40,7 +40,7 @@ duckdb==1.5.5
 defusedxml==0.7.1
 # OpenAPI specs in YAML, for API endpoint discovery (apps/datasources/api/discovery.py).
 # Already present through drf-spectacular; pinned because we import it directly.
-PyYAML==6.0.3
+PyYAML==6.0.5
 langgraph==1.2.9
 langgraph-checkpoint-postgres==3.1.3
 channels==4.3.2
