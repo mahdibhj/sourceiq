@@ -4,6 +4,19 @@ All notable changes to SourceIQ are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] — 2026-12-21
+
+### Fixed
+
+- Every Claude call failed: the default model, `claude-sonnet-4-5`, was retired on 2026-11-30 (404).
+  Claude now defaults to `claude-opus-5-6`. Claude calls no longer send `temperature`, which current
+  models reject, and leave room in `max_tokens` for adaptive thinking (16,000 instead of 4,096).
+
+### Changed
+
+- The New query dialog pre-selects the datasource when the project has only one.
+- The demo guide explains how to turn on the AI features and suggests two live steps.
+
 ## [0.1.1] — 2026-12-21
 
 ### Fixed
@@ -50,5 +63,6 @@ First public release.
   [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md). Report vulnerabilities privately, see
   [`SECURITY.md`](SECURITY.md).
 
+[0.1.2]: https://github.com/mahdibhj/sourceiq/releases/tag/v0.1.2
 [0.1.1]: https://github.com/mahdibhj/sourceiq/releases/tag/v0.1.1
 [0.1.0]: https://github.com/mahdibhj/sourceiq/releases/tag/v0.1.0

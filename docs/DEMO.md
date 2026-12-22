@@ -11,7 +11,8 @@ tables with 91 declared foreign keys, 20 views, 10 stored procedures and 11
 functions — and the column types real SQL Server schemas have
 (`hierarchyid`, `geography`, `xml`, `uniqueidentifier`, `money`,
 `nvarchar(max)`, `varbinary(max)`). It exercises every deterministic part of
-SourceIQ; nothing in the demo calls an LLM.
+SourceIQ without an LLM key; add one and the AI features work on it too
+(see [§1](#1-what-the-demo-contains)).
 
 ---
 
@@ -62,9 +63,19 @@ The example quality rules:
 | `Person.Person.MiddleName` | not null (severity info) | **fails** — on purpose, so the screens show a failure |
 | `Sales.SalesOrderHeader` | at least 1,000 rows | passes |
 
-What the demo does **not** do: AI documentation (Schema Narrator, Relationship
-Interpreter, the SQL chat). Those need an LLM key — add one in the project's
-settings and they work on the demo datasource like on any other.
+What `seed_demo` does **not** do: call an LLM. The AI features — Schema
+Narrator (table and column descriptions), Relationship Interpreter, the SQL
+chat — need a key: open the project's **Settings → AI**, add a Claude or OpenAI
+key (Claude defaults to `claude-opus-5-6`, OpenAI to `gpt-4o`), and they work on
+the demo datasource like on any other. Good first steps for a live demo:
+
+- **Schema Explorer → `Sales.SalesOrderHeader` → "Describe table again"**: the
+  description, grain and business entity come back in 15–30 s, as a suggestion
+  to accept.
+- **SQL Intelligence → "+ New"**, prompt *"Top 5 products by revenue in 2013,
+  with their category and units sold"*: the chat drafts the SQL for SQL Server,
+  explains it, and lists the source tables it reads; **Preview** runs it
+  read-only against AdventureWorks.
 
 ---
 
