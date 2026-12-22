@@ -15,7 +15,9 @@ from .client import (
     LLMError,
     _call_azure_openai,
     _call_chatgpt,
+    _call_claude,
     _strip_code_fence,
+    _stream_claude,
     _stream_openai_compatible,
     generate_structured,
     generate_text_stream,
@@ -71,7 +73,7 @@ class GenerateStructuredTests(TestCase):
         )
         mock_call.return_value = {
             "text": '{"description": "A table of orders."}',
-            "model": "claude-sonnet-4-5",
+            "model": "claude-opus-5-6",
             "prompt_tokens": 100,
             "completion_tokens": 20,
         }
@@ -92,7 +94,7 @@ class GenerateStructuredTests(TestCase):
         )
         mock_call.return_value = {
             "text": '```json\n{"description": "A table of orders."}\n```',
-            "model": "claude-sonnet-4-5",
+            "model": "claude-opus-5-6",
             "prompt_tokens": 100,
             "completion_tokens": 20,
         }
@@ -123,7 +125,7 @@ class GenerateStructuredTests(TestCase):
         )
         mock_call.return_value = {
             "text": "not json at all",
-            "model": "claude-sonnet-4-5",
+            "model": "claude-opus-5-6",
             "prompt_tokens": 10,
             "completion_tokens": 5,
         }
@@ -150,7 +152,7 @@ class GenerateStructuredTests(TestCase):
         )
         mock_claude.return_value = {
             "text": "{}",
-            "model": "claude-sonnet-4-5",
+            "model": "claude-opus-5-6",
             "prompt_tokens": 1,
             "completion_tokens": 1,
         }
@@ -196,6 +198,37 @@ def _fake_completion(model="gpt-4o"):
         choices=[MagicMock(message=MagicMock(content='{"description": "x"}'))],
         usage=MagicMock(prompt_tokens=10, completion_tokens=5),
     )
+
+
+class ClaudeRequestTests(SimpleTestCase):
+    """Current Claude models reject `temperature` outright (400 "temperature is
+    deprecated for this model") and spend part of `max_tokens` on thinking —
+    found live when claude-sonnet-4-5 was retired and the default moved on."""
+
+    @patch("anthropic.Anthropic")
+    def test_call_sends_no_temperature_and_leaves_room_for_thinking(self, mock_cls):
+        client = mock_cls.return_value
+        client.messages.create.return_value = MagicMock(
+            content=[MagicMock(type="thinking"), MagicMock(type="text", text="ok")],
+            usage=MagicMock(input_tokens=3, output_tokens=1),
+        )
+        result = _call_claude(_fake_config("claude-opus-5-6"), "prompt", 0.2)
+        kwargs = client.messages.create.call_args.kwargs
+        self.assertNotIn("temperature", kwargs)
+        self.assertGreaterEqual(kwargs["max_tokens"], 16000)
+        self.assertEqual(result["text"], "ok")
+
+    @patch("anthropic.Anthropic")
+    def test_stream_sends_no_temperature(self, mock_cls):
+        stream = mock_cls.return_value.messages.stream.return_value.__enter__.return_value
+        stream.text_stream = iter(["o", "k"])
+        stream.get_final_message.return_value = MagicMock(usage=MagicMock(input_tokens=3, output_tokens=1))
+        self.assertEqual("".join(_stream_claude(_fake_config("claude-opus-5-6"), "prompt", 0.2)), "ok")
+        self.assertNotIn("temperature", mock_cls.return_value.messages.stream.call_args.kwargs)
+
+    def test_default_claude_model_is_a_current_one(self):
+        config = LLMProviderConfig(provider=LLMProviderConfig.Provider.CLAUDE)
+        self.assertEqual(config.resolved_model(), "claude-opus-5-6")
 
 
 class ChatGptTemperatureTests(SimpleTestCase):

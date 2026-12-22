@@ -5,7 +5,7 @@ from apps.projects.models import Project
 from config.encryption import EncryptedTextField
 
 DEFAULT_MODELS = {
-    "claude": "claude-sonnet-4-5",
+    "claude": "claude-opus-5-6",
     "chatgpt": "gpt-4o",
 }
 

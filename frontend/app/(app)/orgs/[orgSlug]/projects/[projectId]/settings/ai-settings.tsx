@@ -9,7 +9,7 @@ import { createLLMConfig, updateLLMConfig } from "@/lib/actions/llm";
 import type { LLMProvider, LLMProviderConfig } from "@/types/llm";
 
 const PROVIDERS: { value: LLMProvider; label: string; defaultModel: string }[] = [
-  { value: "claude", label: "Claude (Anthropic)", defaultModel: "claude-sonnet-4-5" },
+  { value: "claude", label: "Claude (Anthropic)", defaultModel: "claude-opus-5-6" },
   { value: "chatgpt", label: "ChatGPT (OpenAI)", defaultModel: "gpt-4o" },
   { value: "azure_openai", label: "Azure OpenAI", defaultModel: "" },
 ];

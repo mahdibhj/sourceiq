@@ -102,15 +102,22 @@ def _openai_content(prompt, images):
     return blocks
 
 
+# Thinking tokens count against `max_tokens` on current Claude models, so the
+# cap leaves room for both the reasoning and the answer. Kept under the size at
+# which the SDK insists on streaming a non-streamed request.
+CLAUDE_MAX_TOKENS = 16000
+
+
 def _call_claude(config, prompt, temperature, images=None):
     import anthropic
 
     client = anthropic.Anthropic(api_key=config.api_key_encrypted)
     model = config.resolved_model()
+    # No `temperature`: current Claude models reject it (thinking is adaptive
+    # and always on), so `temperature` only steers the OpenAI-family calls.
     response = client.messages.create(
         model=model,
-        max_tokens=4096,
-        temperature=temperature,
+        max_tokens=CLAUDE_MAX_TOKENS,
         messages=[{"role": "user", "content": _claude_content(prompt, images)}],
     )
     text = "".join(block.text for block in response.content if block.type == "text")
@@ -240,8 +247,7 @@ def _stream_claude(config, prompt, temperature):
     parts = []
     with client.messages.stream(
         model=model,
-        max_tokens=4096,
-        temperature=temperature,
+        max_tokens=CLAUDE_MAX_TOKENS,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
         for delta in stream.text_stream:

@@ -16,7 +16,7 @@ function log(overrides: Partial<LLMCallLog> = {}): LLMCallLog {
     id: 1,
     task_name: "narrate_table",
     provider: "claude",
-    model: "claude-sonnet-4-5",
+    model: "claude-opus-5-6",
     scope_type: "table",
     scope_id: 9,
     scope_name: "public.orders",

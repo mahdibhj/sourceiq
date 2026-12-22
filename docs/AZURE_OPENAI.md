@@ -6,7 +6,7 @@ configures one or more of three providers:
 
 | `provider` | Label | SDK | Needs |
 |---|---|---|---|
-| `claude` | Claude (Anthropic) | `anthropic` | API key, optional model (default `claude-sonnet-4-5`) |
+| `claude` | Claude (Anthropic) | `anthropic` | API key, optional model (default `claude-opus-5-6`) |
 | `chatgpt` | ChatGPT (OpenAI) | `openai` (`openai.OpenAI`) | API key, optional model (default `gpt-4o`) |
 | `azure_openai` | Azure OpenAI | `openai` (`openai.AzureOpenAI`) | API key, endpoint, deployment name, API version (§2) |
 
@@ -45,7 +45,8 @@ logged like any other failure.
 
 **Temperature.** Calls default to `temperature=0.2`. OpenAI reasoning models (`o1`, `o3`, `o4`, `gpt-5`
 prefixes) reject a custom temperature, so it is not sent for them; if a provider still rejects the parameter, the
-call is retried once without it. The same applies to Azure OpenAI deployments.
+call is retried once without it. The same applies to Azure OpenAI deployments. Claude calls never send it:
+current Claude models reject `temperature` outright (their thinking is adaptive and always on).
 
 **JSON mode.** OpenAI/Azure calls use `response_format={"type": "json_object"}`, which requires the word "json"
 to appear in the messages; `_ensure_json_mentioned()` appends an instruction when a prompt lacks it.
@@ -104,7 +105,9 @@ def _call_azure_openai(config, prompt, temperature, images=None):
     return _call_openai_compatible(client, config.resolved_model(), prompt, temperature, images)
 ```
 
-`_call_claude` uses `anthropic.Anthropic(...).messages.create(model, max_tokens=4096, temperature, messages)`.
+`_call_claude` uses `anthropic.Anthropic(...).messages.create(model, max_tokens=CLAUDE_MAX_TOKENS, messages)`
+(16,000: thinking tokens count against `max_tokens`, so the cap leaves room for both reasoning and answer;
+`_stream_claude` uses the same cap).
 Every `_call_*` returns `{text, model, prompt_tokens, completion_tokens}`.
 
 ### 3.3 API
