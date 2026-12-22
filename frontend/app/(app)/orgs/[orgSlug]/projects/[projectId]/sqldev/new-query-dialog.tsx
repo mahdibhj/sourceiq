@@ -29,16 +29,19 @@ export function NewQueryDialog({
   const [datasourceId, setDatasourceId] = useState<string>("");
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
   const [error, setError] = useState<string | null>(null);
+  // A project with a single datasource has nothing to choose: it is selected
+  // until the user picks otherwise.
+  const selectedId = datasourceId || (datasources?.length === 1 ? String(datasources[0].id) : "");
 
   const handleSubmit = async () => {
-    if (!datasourceId) {
+    if (!selectedId) {
       setError("Choose a datasource first.");
       return;
     }
     setError(null);
     try {
       const queryExec = await createQueryExec.mutateAsync({
-        datasource: Number(datasourceId),
+        datasource: Number(selectedId),
         prompt,
       });
       setPrompt(DEFAULT_PROMPT);
@@ -54,7 +57,7 @@ export function NewQueryDialog({
       <div className="space-y-3">
         <div>
           <label className="mb-1 block text-xs font-medium text-muted-foreground">Datasource</label>
-          <Select value={datasourceId} onChange={(e) => setDatasourceId(e.target.value)}>
+          <Select value={selectedId} onChange={(e) => setDatasourceId(e.target.value)}>
             <option value="">Select a datasource…</option>
             {datasources?.map((ds) => (
               <option key={ds.id} value={ds.id}>

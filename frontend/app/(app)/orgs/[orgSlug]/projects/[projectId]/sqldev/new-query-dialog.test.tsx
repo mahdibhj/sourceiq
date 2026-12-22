@@ -45,6 +45,30 @@ describe("NewQueryDialog", () => {
     expect(onCreated).toHaveBeenCalledWith(42);
   });
 
+  it("selects the datasource when the project has only one", async () => {
+    mockCreateQueryExec.mutateAsync.mockResolvedValue({ id: 7 });
+    render(<NewQueryDialog projectId={1} open onOpenChange={vi.fn()} onCreated={vi.fn()} />);
+    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() =>
+      expect(mockCreateQueryExec.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ datasource: 1 }))
+    );
+  });
+
+  it("leaves the choice to the user when there are several datasources", () => {
+    mockUseDatasources.mockReturnValue({
+      data: [
+        { id: 1, name: "Sales DB", db_type: { name: "PostgreSQL" } },
+        { id: 2, name: "HR DB", db_type: { name: "SQL Server" } },
+      ],
+    });
+    render(<NewQueryDialog projectId={1} open onOpenChange={vi.fn()} onCreated={vi.fn()} />);
+    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(screen.getByText("Choose a datasource first.")).toBeTruthy();
+  });
+
   it("asks only for a datasource and a prompt", () => {
     render(<NewQueryDialog projectId={1} open onOpenChange={vi.fn()} onCreated={vi.fn()} />);
     expect(screen.getAllByRole("combobox")).toHaveLength(1);

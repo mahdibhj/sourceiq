@@ -325,7 +325,7 @@ Chat turns and relevant-table suggestions log to `LLMCallLog` with `scope_type =
 
 ### 17.3 The rail's header: three segments and a search box
 
-**"+ New" is a third segment of the Active/Archived toggle**, not a full-width button under it. It's an *action*, not a view: it opens the New query dialog (datasource + prompt) and never takes the selected styling. It's reachable from the **Archived** view too; creating from there switches the tree back to Active — otherwise the dialog would open a tab for a worksheet the visible list doesn't contain.
+**"+ New" is a third segment of the Active/Archived toggle**, not a full-width button under it. It's an *action*, not a view: it opens the New query dialog (datasource + prompt; the datasource is pre-selected when the project has only one) and never takes the selected styling. It's reachable from the **Archived** view too; creating from there switches the tree back to Active — otherwise the dialog would open a tab for a worksheet the visible list doesn't contain.
 
 **The search box filters both views as you type**, client-side over the list already fetched. One substring test does the whole job: it matches `queryExecNameWithDatasource(item)` ("Query 2 - Sales DB"), which carries both names, so typing a datasource name keeps that datasource's whole group and typing a query name narrows within it.
 
